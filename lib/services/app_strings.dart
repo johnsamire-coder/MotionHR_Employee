@@ -247,7 +247,7 @@ class AppStrings {
       'export_pdf': 'تصدير PDF',
       'export_excel': 'تصدير Excel',
       'print': 'طباعة',
-      'powered_by': 'Powered by MotionHR - JS Solutions',
+      'powered_by': 'Powered by MotionHR',
     },
 
     'en': {
@@ -495,7 +495,7 @@ class AppStrings {
       'export_pdf': 'Export PDF',
       'export_excel': 'Export Excel',
       'print': 'Print',
-      'powered_by': 'Powered by MotionHR - JS Solutions',
+      'powered_by': 'Powered by MotionHR',
     },
   };
 

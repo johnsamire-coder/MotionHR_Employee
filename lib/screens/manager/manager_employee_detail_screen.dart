@@ -1,3 +1,4 @@
+import 'audit_log_screen.dart';
 import 'package:motionhr_employee/services/api_client.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -1007,6 +1008,8 @@ List<DropdownMenuItem<int>> _buildManagersDropdown(dynamic data) {
           _infoRow(context.l10n.hireDate, _profile!['hire_date'], icon: Icons.calendar_today),
           _infoRow('نوع العقد', _profile!['contract_type']),
           _infoRow(context.l10n.status, _profile!['status']),
+          if (_profile!['track_attendance'] == true)
+            _infoRow('الحضور والانصراف (للمديرين والـ HR)', 'يتحسب له حضور وانصراف زي أي موظف'),
         ]),
         _sectionCard('تصنيف الموظف', Icons.work_outline, const Color(0xFF382483), [
           Row(
@@ -1027,6 +1030,8 @@ List<DropdownMenuItem<int>> _buildManagersDropdown(dynamic data) {
             _infoRow('رقم الحساب', _profile!['bank_account']),
             _infoRow('IBAN', _profile!['iban']),
             _infoRow(context.l10n.basicSalary, _profile!['basic_salary']),
+            if (_profile!['insurance_base_salary'] != null)
+              _infoRow('المرتب التأميني الخاص', _profile!['insurance_base_salary']),
           ]),
       ],
     );
@@ -1176,12 +1181,26 @@ List<DropdownMenuItem<int>> _buildManagersDropdown(dynamic data) {
                   _terminateEmployee();
                 } else if (value == 'delete_employee') {
                   _deleteEmployee();
+                } else if (value == 'audit') {
+                  Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => AuditLogScreen(employeeId: widget.employeeId)));
                 }
               },
               itemBuilder: (context) {
                 final statusText = (_profile?['status'] ?? '').toString().trim().toLowerCase();
                 final isActiveNow = statusText.contains('نشط') || statusText == 'active';
                 return [
+                  // سجل التعديلات على الموظف ده (زي الويب)
+                  const PopupMenuItem<String>(
+                    value: 'audit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.history, color: Color(0xFF382483)),
+                        SizedBox(width: 8),
+                        Text('سجل التعديلات'),
+                      ],
+                    ),
+                  ),
                   const PopupMenuItem<String>(
                     value: 'reset_password',
                     child: Row(
@@ -1426,6 +1445,9 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
   late TextEditingController _instapayPhoneCtrl;
   late TextEditingController _walletPhoneCtrl;
   late TextEditingController _insuranceNumberCtrl;
+  late TextEditingController _insuranceBaseCtrl;
+  // السيرفر بيبعت المرتب التأميني الخاص؟ (لو نسخة قديمة مانبعتهوش عشان مانمسحهوش)
+  bool _hasInsuranceBaseField = false;
   late TextEditingController _birthDateCtrl;
   late TextEditingController _hireDateCtrl;
   late TextEditingController _contractEndDateCtrl;
@@ -1436,6 +1458,8 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
   String _salaryPaymentMethod = 'cash';
   String _walletProvider = '';
   bool _hasInsurance = false;
+  // null = السيرفر مابعتش القيمة (نسخة قديمة)، فمانبعتهاش عشان مانمسحهاش
+  bool? _trackAttendance;
   int? _branchId;
   int? _departmentId;
   int? _jobTitleId;
@@ -1470,6 +1494,10 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
     _instapayPhoneCtrl = TextEditingController(text: p['instapay_phone'] ?? '');
     _walletPhoneCtrl = TextEditingController(text: p['wallet_phone'] ?? '');
     _insuranceNumberCtrl = TextEditingController(text: p['insurance_number'] ?? '');
+    _hasInsuranceBaseField = p.containsKey('insurance_base_salary');
+    final ibs = p['insurance_base_salary'];
+    _insuranceBaseCtrl = TextEditingController(
+        text: ibs == null ? '' : (ibs is num && ibs == ibs.roundToDouble() ? '${ibs.toInt()}' : '$ibs'));
     _birthDateCtrl = TextEditingController(text: p['birth_date'] ?? '');
     _hireDateCtrl = TextEditingController(text: p['hire_date'] ?? '');
     _contractEndDateCtrl = TextEditingController(text: p['contract_end_date'] ?? '');
@@ -1486,6 +1514,7 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
     _salaryPaymentMethod = (p['salary_payment_method'] ?? 'none').toString();
     _walletProvider = (p['wallet_provider'] ?? '').toString();
     _hasInsurance = p['has_insurance'] == true;
+    _trackAttendance = p.containsKey('track_attendance') ? p['track_attendance'] == true : null;
     _branchId = p['branch_id'] is int ? p['branch_id'] : (p['branch'] is Map ? p['branch']['id'] : null);
     _departmentId = p['department_id'] is int ? p['department_id'] : (p['department'] is Map ? p['department']['id'] : null);
     _jobTitleId = p['job_title_id'] is int ? p['job_title_id'] : (p['job_title'] is Map ? p['job_title']['id'] : null);
@@ -1534,6 +1563,7 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
     _instapayPhoneCtrl.dispose();
     _walletPhoneCtrl.dispose();
     _insuranceNumberCtrl.dispose();
+    _insuranceBaseCtrl.dispose();
     _birthDateCtrl.dispose();
     _hireDateCtrl.dispose();
     _contractEndDateCtrl.dispose();
@@ -1581,6 +1611,9 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
           'wallet_phone': _walletPhoneCtrl.text.trim(),
           'wallet_provider': _walletProvider,
           'insurance_number': _insuranceNumberCtrl.text.trim(),
+          // فاضي = يتمسح ويرجع التأمين يتحسب على الأساسي (زي الويب)
+          if (_hasInsuranceBaseField)
+            'insurance_base_salary': double.tryParse(_insuranceBaseCtrl.text.trim().replaceAll(',', '')),
           'birth_date': _birthDateCtrl.text.trim(),
           'hire_date': _hireDateCtrl.text.trim(),
           'contract_end_date': _contractEndDateCtrl.text.trim(),
@@ -1590,6 +1623,7 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
           'contract_type': _contractType,
           'salary_payment_method': _salaryPaymentMethod,
           'has_insurance': _hasInsurance,
+          if (_trackAttendance != null) 'track_attendance': _trackAttendance,
           if (_branchId != null) 'branch_id': _branchId,
           if (_departmentId != null) 'department_id': _departmentId,
           if (_jobTitleId != null) 'job_title_id': _jobTitleId,
@@ -1744,6 +1778,11 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
                       DropdownMenuItem(value: 'field_free', child: Text(isAr ? 'ميداني حر' : 'Field (free)')),
                       DropdownMenuItem(value: 'field_assigned', child: Text(isAr ? 'ميداني بمواقع محددة' : 'Field (assigned)')),
                     ], (v) => setState(() => _workerType = v ?? 'office')),
+                    if (_trackAttendance != null)
+                      _dropdown<bool>(_trackAttendance, isAr ? 'الحضور والانصراف (للمديرين والـ HR)' : 'Attendance tracking (managers & HR)', [
+                        DropdownMenuItem(value: false, child: Text(isAr ? 'معفي من الحضور والانصراف' : 'Exempt from attendance')),
+                        DropdownMenuItem(value: true, child: Text(isAr ? 'يتحسب له حضور وانصراف زي أي موظف' : 'Tracked like any employee')),
+                      ], (v) => setState(() => _trackAttendance = v ?? false)),
                     _dropdown<String>(_contractType, isAr ? 'نوع العقد' : 'Contract Type', [
                       DropdownMenuItem(value: 'permanent', child: Text(isAr ? 'دائم' : 'Permanent')),
                       DropdownMenuItem(value: 'temporary', child: Text(isAr ? 'مؤقت' : 'Temporary')),
@@ -1777,6 +1816,19 @@ class _EditEmployeeSheetState extends State<_EditEmployeeSheet> {
                     ),
                     if (_hasInsurance)
                       _textField(_insuranceNumberCtrl, isAr ? 'الرقم التأميني' : 'Insurance Number'),
+                    if (_hasInsuranceBaseField) ...[
+                      _textField(_insuranceBaseCtrl, isAr ? 'المرتب التأميني الخاص' : 'Insurance Base Salary',
+                          type: TextInputType.number),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          isAr
+                              ? 'اختياري: بيتحسب عليه التأمين لو سياسة التأمين أساسها "المرتب التأميني الخاص بالموظف"، ولو فاضي بيتحسب على الأساسي'
+                              : 'Optional: insurance is calculated on it when the policy base is the employee insurance salary; empty = basic salary',
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,

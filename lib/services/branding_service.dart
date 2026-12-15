@@ -195,7 +195,7 @@ class BrandingService {
               style: pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
             ),
             pw.Text(
-              'Powered by MotionHR - JS Solutions',
+              'Powered by MotionHR',
               style: pw.TextStyle(
                 fontSize: 8,
                 color: PdfColor.fromInt(0xFF382483),
@@ -210,7 +210,7 @@ class BrandingService {
 
   /// Excel footer text
   static String excelFooterText() {
-    return 'Powered by MotionHR - JS Solutions';
+    return 'Powered by MotionHR';
   }
 
   /// Company display name

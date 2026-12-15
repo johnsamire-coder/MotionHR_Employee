@@ -561,7 +561,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get print => 'طباعة';
 
   @override
-  String get poweredBy => 'Powered by MotionHR - JS Solutions';
+  String get poweredBy => 'Powered by MotionHR';
 
   @override
   String get hello => 'أهلاً يا';
